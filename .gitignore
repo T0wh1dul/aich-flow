@@ -1,0 +1,17 @@
+# Private: your API key, history and recordings
+config.json
+data/
+*.wav
+*.raw
+*.ogg
+*.log
+.env
+
+# Built or downloaded, too big for git
+runtime/
+dist/
+*.exe
+
+Thumbs.db
+desktop.ini
+.DS_Store
