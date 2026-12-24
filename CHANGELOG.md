@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1 (2026-12-24)
+
+### Fixed
+
+| Problem | Cause | Fix |
+|---|---|---|
+| With the microphone unplugged, the app only said "No sound arrived from the microphone" | "Windows can't find this microphone" and "the microphone stopped" were treated as the same thing | It now says your microphone isn't connected, names it, and tells you what to do |
+
 ## 0.3 (2026-12-23)
 
 ### Fixed

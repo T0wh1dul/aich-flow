@@ -44,7 +44,7 @@ const RATE = { base: 0.22, keyterms: 0.05 }; // USD per hour of audio, ElevenLab
 const HOTKEYS = ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12', 'Space'];
 const LANGS = ['auto', 'bn', 'en'];
 const IDLE_EXIT_MS = 180_000; // a minimised window only polls about once a minute
-const VERSION = '0.3';
+const VERSION = '0.3.1';
 const ICO = path.join(APP, 'aich-flow.ico');
 const LOGO_SVG = path.join(APP, 'aich-flow.svg');
 
@@ -464,7 +464,7 @@ const PAGE = String.raw`<!doctype html>
     <div class="card"><div class="label">Details</div><div class="small" id="folder"></div><pre class="doc" id="doctor"></pre><div class="label" style="margin-top:12px">Recent activity (newest first)</div><pre class="doc" id="events"></pre></div>
   </section>
   <footer style="margin-top:28px;padding-top:14px;border-top:1px solid var(--border);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px" class="small">
-    <span>AICH FLOW · version 0.3</span>
+    <span>AICH FLOW · version 0.3.1</span>
     <span>Created by <b>Towhid</b> · <a href="https://www.linkedin.com/in/towhidul-islam01" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">LinkedIn</a></span>
   </footer>
 </div>

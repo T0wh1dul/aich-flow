@@ -55,6 +55,7 @@ start app\voice-hotkey.ahk
 | `app/dashboard.mjs` | The dashboard (a small local server and one page) |
 | `installer/` | The Inno Setup script |
 | `docs/` | [How it works](docs/HOW-IT-WORKS.md) and [what we learned](docs/LEARNINGS.md) |
+| `dev-notes/` | Working notes for continuing development. Not needed to use the app. |
 
 See [CHANGELOG.md](CHANGELOG.md) for every version.
 

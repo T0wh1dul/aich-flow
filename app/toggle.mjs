@@ -254,12 +254,13 @@ async function runHelper(id, device, maxSeconds) {
   const child = spawn(ffmpegPath(loadConfig()), ['-hide_banner', '-loglevel', 'error', '-f', 'dshow', '-audio_buffer_size', '100', '-i', device, '-t', String(maxSeconds),
     '-ac', '1', '-ar', String(SAMPLE_RATE), '-f', 's16le', '-acodec', 'pcm_s16le', 'pipe:1'], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   child.stdout.on('data', (c) => { bytes += c.length; lastData = Date.now(); loudest = Math.max(loudest, loudness(c)); raw.write(c); });
-  child.stderr.on('data', (c) => { errText = (errText + c).slice(-300); });
+  child.stderr.on('data', (c) => { errText = (errText + c).slice(-1000); });
   const exited = new Promise((res) => { child.on('close', () => { gone = true; res(); }); child.on('error', (e) => { errText = e.message; gone = true; res(); }); });
   let reason = '', lastStatus = 0;
   while (!reason) {
-    if (fs.existsSync(stopFlag)) reason = 'stopped';
-    else if (gone) reason = bytes / 2 / SAMPLE_RATE >= maxSeconds - 1 ? 'limit' : 'mic-lost';
+    // "gone" is checked first, so letting go of the key quickly can't hide the reason the recorder ended by itself.
+    if (gone) reason = bytes / 2 / SAMPLE_RATE >= maxSeconds - 1 ? 'limit' : !bytes && /Could not find audio/i.test(errText) ? 'mic-missing' : 'mic-lost';
+    else if (fs.existsSync(stopFlag)) reason = 'stopped';
     else if (Date.now() - lastData > NO_AUDIO_MS) reason = 'mic-silent';
     else if (Date.now() - lastStatus > 500) {
       lastStatus = Date.now();
@@ -274,7 +275,7 @@ async function runHelper(id, device, maxSeconds) {
   await new Promise((r) => raw.end(r));
   remove(stopFlag);
   if (reason !== 'replaced') status('ended', reason);
-  event(`recorder ${id} ended: ${reason}, ${(bytes / 2 / SAMPLE_RATE).toFixed(1)}s, loudest ${loudest.toFixed(4)}${errText ? ', ffmpeg: ' + errText.trim().replace(/\s+/g, ' ') : ''}`);
+  event(`recorder ${id} ended: ${reason}, ${(bytes / 2 / SAMPLE_RATE).toFixed(1)}s, loudest ${loudest.toFixed(4)}${errText ? ', ffmpeg: ' + errText.trim().replace(/\s+/g, ' ').slice(-300) : ''}`);
 }
 
 /** Turn a finished .raw into a .wav. Returns false when there was no audio in it. */
@@ -402,6 +403,11 @@ async function cmdStop(why = 'hotkey') {
   remove(LOCK);
   event(`stop ${lock.id} (${why}), audio ${good ? 'saved' : 'none'}`);
   if (!good) {
+    const r = recorderStatus();
+    if (r.id === lock.id && r.reason === 'mic-missing') {
+      const m = `Your microphone "${loadConfig()?.device_name || 'unknown'}" isn't connected. Plug it in, or choose another one in the dashboard, under Settings.`;
+      writeResult('error', m); done('no-mic', lock.id, m); process.exitCode = 3; return;
+    }
     const m = '(No audio arrived from the microphone. Check that it is plugged in, and wait for "Speak now" before talking.)';
     writeResult('silence', m); done('empty', lock.id, m); process.exitCode = 3; return;
   }

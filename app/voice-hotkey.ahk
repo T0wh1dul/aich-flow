@@ -151,6 +151,10 @@ DoStop() {
     code := RunWait(BuildCmd(ToggleScript, "stop " . stopReason), , "Hide")
     State := "idle"
     lines := ReadLines(StoppedFile)
+    if (lines.Length >= 3 && lines[1] = "no-mic") {
+        Tip("⚠ " . lines[3], 7000)
+        return
+    }
     if (code != 0 || lines.Length < 2 || lines[1] != "ok") {
         Tip(code = 3 ? "No sound arrived from the microphone" : "Nothing was recorded. Open the dashboard for details", 3500)
         return
@@ -216,7 +220,7 @@ Watch() {
     staleChecks := old > 6 ? staleChecks + 1 : 0
     if (lines[1] = "ended" || (staleChecks >= 3 && A_TickCount - recordingSince > 6000)) {
         why := lines[1] = "ended" && lines.Length >= 5 ? lines[5] : "recorder-gone"
-        Tip(why = "limit" ? "Longest recording time reached" : "The microphone stopped sending sound")
+        Tip(why = "limit" ? "Longest recording time reached" : why = "mic-missing" ? "Your microphone isn't connected" : "The microphone stopped sending sound")
         RequestStop(why, false)
         return
     }
