@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.2 (2026-12-24)
+
+### Fixed
+
+| Problem | Cause | Fix |
+|---|---|---|
+| Now and then a short dictation took 24 to 68 seconds to appear | The upload was cut off, and Windows took 20 to 50 seconds to report it | Recordings up to about 2 minutes get one extra, quick first try (about 10 to 35 seconds, by size). The three patient tries still follow. |
+
 ## 0.3.1 (2026-12-24)
 
 ### Fixed

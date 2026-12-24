@@ -59,6 +59,7 @@ const API = 'https://api.elevenlabs.io/v1/speech-to-text';
 const QUIET_LEVEL = 0.0025;   // loudness of the 3rd loudest 0.2 s; real speech measured 0.0038 and up
 const LIVE_MS = 6000;         // recorder.txt older than this means the recorder is gone
 const NO_AUDIO_MS = 8000;     // microphone delivered nothing for this long: give up instead of pretending
+const QUICK_BYTES = 500_000;  // about 2 minutes of compressed speech: small enough for a quick first try
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------------------------------------------------------------------------
@@ -174,7 +175,7 @@ function languageCode(lang) {
   if (!lang || lang === 'auto') return null;
   return { bn: 'ben', en: 'eng' }[lang] || lang;
 }
-async function transcribeOnce(cfg, wavPath) {
+async function transcribeOnce(cfg, wavPath, timeout) {
   const fd = new FormData();
   fd.append('model_id', MODEL);
   const code = languageCode(cfg.language);
@@ -184,8 +185,7 @@ async function transcribeOnce(cfg, wavPath) {
   fd.append('timestamps_granularity', 'none');
   for (const k of loadKeyterms()) fd.append('keyterms', k);
   fd.append('file', new Blob([fs.readFileSync(wavPath)]), path.basename(wavPath));
-  const r = await fetch(API, { method: 'POST', headers: { 'xi-api-key': cfg.elevenlabs_api_key }, body: fd,
-    signal: AbortSignal.timeout(60_000 + Math.round(fs.statSync(wavPath).size / 5)) });
+  const r = await fetch(API, { method: 'POST', headers: { 'xi-api-key': cfg.elevenlabs_api_key }, body: fd, signal: AbortSignal.timeout(timeout) });
   const body = await r.text();
   if (r.status === 401 || r.status === 402 || r.status === 403) {
     throw Object.assign(new Error(`ElevenLabs refused the request (HTTP ${r.status}): the API key is wrong, or the account balance is empty. ${body.slice(0, 200)}`), { final: true });
@@ -209,11 +209,18 @@ async function transcribe(cfg, wavPath) {
   try { return await transcribeWithRetry(cfg, small || wavPath); } finally { if (small) remove(small); }
 }
 
-async function transcribeWithRetry(cfg, wavPath, waits = [1500, 4000]) {
+/**
+ * A dropped upload hangs for 20 to 50 seconds before Windows reports it, while a normal one is done in 2 to 7.
+ * So a small file gets one extra, quick try first. The three patient tries after it are for connections that are really slow.
+ */
+async function transcribeWithRetry(cfg, wavPath) {
+  const size = fs.statSync(wavPath).size, patient = 60_000 + Math.round(size / 5);
+  const timeouts = [patient, patient, patient], waits = [1500, 4000];
+  if (size <= QUICK_BYTES) { timeouts.unshift(10_000 + Math.round(size / 20)); waits.unshift(300); }
   for (let i = 0; ; i++) {
-    try { return await transcribeOnce(cfg, wavPath); }
+    try { return await transcribeOnce(cfg, wavPath, timeouts[i]); }
     catch (e) {
-      if (!e.final && i < waits.length) { event(`transcribe try ${i + 1} failed: ${e.cause?.code || e.message}`); await sleep(waits[i]); continue; }
+      if (!e.final && i < waits.length) { event(`transcribe try ${i + 1} failed: ${e.name === 'TimeoutError' ? `no answer in ${Math.round(timeouts[i] / 1000)} s` : e.cause?.code || e.message}`); await sleep(waits[i]); continue; }
       if (e.message === 'fetch failed' || e.name === 'TimeoutError') {
         throw new Error(`Could not reach ElevenLabs. Check the internet connection. (${e.cause?.code || e.name})`);
       }

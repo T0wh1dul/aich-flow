@@ -5,7 +5,7 @@
 ; Running a newer version over an older one keeps the key, settings, keyterms and history.
 
 #define AppName "AICH FLOW"
-#define AppVersion "0.3.1"
+#define AppVersion "0.3.2"
 
 [Setup]
 AppId={{8C3F2A91-5B7E-4D2C-9A61-3E0F7B4D2C18}

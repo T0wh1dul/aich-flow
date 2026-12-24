@@ -4,8 +4,8 @@ Last updated: 24 December 2026. This is the one file to keep current. No private
 
 ## Where things stand
 
-- **Version 0.3.1** is the latest. The code here is the same as the installed copy.
-- Everything up to 0.3.1 is on GitHub. The repository is **Private**.
+- **Version 0.3.2** is the latest. The code here is the same as the installed copy.
+- Everything up to 0.3.2 is on GitHub. The repository is **Private**.
 - No GitHub Release yet, so the installer isn't on GitHub.
 - No license has been chosen.
 
@@ -15,15 +15,15 @@ Last updated: 24 December 2026. This is the one file to keep current. No private
 | Installed app | `%LOCALAPPDATA%\AICH FLOW\` |
 | Settings and history | `app\config.json` and `app\data\` inside the installed app |
 | Activity log | `app\data\events.log` inside the installed app |
-| Backups | `backup-before-0.3\` and `backup-before-0.3.1\` inside the installed app |
-| Built installer | `%USERPROFILE%\Downloads\AICH FLOW\AICH-FLOW-Setup-0.3.1.exe` |
+| Backups | `backup-before-0.3\`, `backup-before-0.3.1\` and `backup-before-0.3.2\` inside the installed app |
+| Built installer | `%USERPROFILE%\Downloads\AICH FLOW\AICH-FLOW-Setup-0.3.2.exe` |
 | Second copy of the source | `%USERPROFILE%\Downloads\AICH FLOW\app-src\`. Don't edit it; it will drift. |
 
 ## Open items
 
 1. **Use another microphone when the chosen one is missing.** Since 0.3.1 the app says the mic isn't connected and names it. It doesn't switch or offer another connected mic yet.
 2. **11 old recordings have no text yet.** The audio is safe. In History, tick "only not transcribed" and press Retry. Two of them are the same 10 minutes, recorded twice by the old double-start bug.
-3. **First uploads sometimes drop (`ECONNRESET`).** Seen six times on 23 Dec after compression was added. The automatic retry worked every time, but it can add up to a minute. Next idea: a shorter timeout on the first try for small files.
+3. **Watch the upload fix from 0.3.2.** Dropped uploads took 21 to 52 seconds to show up. Small files now get a quick first try. After a few days, look for "no answer in" in events.log: many of those followed by a normal success means the limit is too short, and a try that did reach ElevenLabs may be billed twice.
 4. **Very short presses.** On 23 Dec at 14:09 a press ended before the mic was ready and saved nothing. The app behaves correctly, but the message could be clearer.
 5. **Pick a license, make a Release, and decide if the repository goes public.** See the private notes first.
 
@@ -69,6 +69,7 @@ Most useful first:
 - **October:** Heavy daily use. The bugs fixed in 0.3 left their traces in the history.
 - **23 Dec:** Version 0.3. Fixed the false "Recording" status, the reversed hotkey, holds that didn't stop, slow uploads and lost recordings. Made this repository.
 - **24 Dec:** Version 0.3.1. Clear message when the microphone isn't connected.
+- **24 Dec:** Version 0.3.2. Dropped uploads retry sooner.
 
 CHANGELOG.md has the causes and fixes. docs/LEARNINGS.md has the lessons.
 
@@ -87,6 +88,10 @@ CHANGELOG.md has the causes and fixes. docs/LEARNINGS.md has the lessons.
 9. Before installing, make sure nobody is mid-recording (no `app\data\audio\.lock.json`) and back up `config.json` and `transcripts.jsonl`.
 
 Don't test the installer in a second folder on a PC that already has the app. Both copies share the same `AppId`, so the test takes over the real shortcuts and uninstall entry.
+
+### What was tested for 0.3.2
+
+With the fake server: a normal upload, no answer on the first try (small and long recording), a cut-off first try, no internet (small and long), and a wrong key. Then all of `tests/hotkey-test.ahk`.
 
 ### What was tested for 0.3.1
 
