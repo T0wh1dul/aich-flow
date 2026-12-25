@@ -2,21 +2,57 @@
 
 Speak anywhere on Windows, and the text is typed for you.
 
-Hold **Alt+F9**, talk, let go. Your words are pasted where your cursor is. It works in any app, and it handles Bangla, English, and both mixed in one sentence.
+Hold **Alt+F9**, talk, let go. Your words are pasted where your cursor is. It works in any app where you can paste, and it handles Bangla, English, and both mixed in one sentence.
 
-![The AICH FLOW dashboard, with sample data](docs/dashboard.png)
+![The label while you speak: Starting, Listening with moving bars and a timer, Writing, Pasted](docs/label.gif)
 
-## What it does
+## New in 0.4
+
+**You always see what it's doing.** A small label follows your mouse pointer, with soft fades between its states. It never blocks a click or takes the cursor away from your typing.
+
+![The four states of the label: Listening, I can't hear you, Writing, Pasted](docs/label-states.png)
+
+| The label says | What it means |
+|---|---|
+| **Listening** | Speak. The bars move with your voice, and the timer runs. |
+| **I can't hear you** | You tapped to start, but no voice arrives. It counts down, then stops by itself. |
+| **Writing** | Your recording is saved and being turned into text. |
+| **Pasted** | Done. The label fades away. |
+
+If something goes wrong, the label says what, and what to do. For example, it names the microphone that isn't connected.
+
+**It starts almost at once.** The app stays ready in the background, and the microphone stays open for 2 minutes after each use. Measured on a 2-core PC with 8 GB of memory:
+
+| Press | Time until it listens |
+|---|---|
+| Before 0.4, on a busy PC | about 4 seconds |
+| First press after a break | about 0.5 seconds, longer when the PC is very busy |
+| Next presses within 2 minutes | under 0.02 seconds |
+
+**It no longer stops by mistake.** On a slow start, an old status could end a new recording. Now every message carries the number of its recording.
+
+**It cleans up after itself.** Recordings are deleted after 14 days, and your text stays. You choose 7, 14, 30 days or forever in Settings.
+
+## The dashboard
+
+Status, cost, searchable history, settings and health checks in one window. The pictures use sample data.
+
+![The dashboard overview: status, minutes and cost, last result and history](docs/dashboard.png)
+
+![The settings page: API key, microphone, language, hotkey, longest recording, how long to keep recordings](docs/settings.png)
+
+## What else it does
 
 - **Hold or tap.** Hold the key while you talk, or tap once to start and tap again to stop.
-- **Tells you when to talk.** A small label by your mouse pointer shows bars that move with your voice, and warns you if the mic hears nothing.
-- **Dashboard.** Status, cost, searchable history, settings and health checks in one window.
-- **Never loses a recording.** Audio is saved before anything is sent. If the internet fails, press Retry later.
-- **Works on slow internet.** Audio is compressed about 9 times before upload.
+- **Saves first, sends second.** Your audio is on your PC before anything is sent. If the internet fails, press Retry later.
+- **Works on slow internet.** Audio is compressed about 9 times before upload, and a dropped upload is sent again.
+- **Costs nothing for silence.** A recording with no voice in it is never sent.
 
 ## Install
 
-1. Download `AICH-FLOW-Setup-x.x.exe` from the **Releases** page and run it. The installer isn't signed, so Windows may warn you: choose **More info**, then **Run anyway**.
+There is no public download yet. Build the installer first, see [Build it yourself](#build-it-yourself).
+
+1. Run `AICH-FLOW-Setup-x.x.exe`. The installer isn't signed, so Windows may warn you: choose **More info**, then **Run anyway**.
 2. Pick a folder and paste your own [ElevenLabs](https://elevenlabs.io) API key. It needs Speech to Text permission.
 3. Hold Alt+F9, wait for "Listening", and talk.
 
@@ -29,7 +65,7 @@ To update, run the newer installer. Your key, settings and history are kept.
 ## Your privacy
 
 - Your API key, history and recordings stay on your PC, in the install folder. Recordings are deleted after 14 days, or when you choose in Settings. The text stays.
-- The microphone stays ready for 2 minutes after each use, so the next press starts at once. That waiting sound is never saved or sent.
+- The microphone stays ready for 2 minutes after each use, and Windows shows it as in use. That waiting sound is never saved or sent.
 - Audio goes to ElevenLabs to be turned into text, and nowhere else.
 - The dashboard runs on your own PC only (`127.0.0.1`) and never shows the full key.
 
