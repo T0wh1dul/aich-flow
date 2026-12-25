@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4 (2026-12-25)
+
+### Fixed
+
+| Problem | Cause | Fix |
+|---|---|---|
+| Presses that recorded nothing: 11 of 45 on one busy day | The app checked a status file once a second. If a recording started slowly, the file still said "ended" from the one before, and the app stopped the new one | The hotkey and the recorder talk directly, and every message carries the number of its recording |
+| Recording started about 4 seconds after the press on a busy PC | Every press started Node twice, then opened the microphone | One engine keeps running, and the microphone stays ready for 2 minutes after each use |
+| A slow or stuck microphone lost the press | The app gave up after 8 seconds | It opens the microphone once more before giving up |
+
+### Added
+
+- A new label next to the mouse pointer: bars that move with your voice, a timer, and soft fades. It never blocks a click or takes the keyboard.
+- After a tap, silence ends the recording: 10 seconds if you never spoke, 20 seconds after you stop speaking. Holding the key never stops for silence.
+- The third of a second before a press is included while the microphone is ready, so the first word isn't cut
+
 ## 0.3.2 (2026-12-24)
 
 ### Fixed

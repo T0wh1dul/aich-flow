@@ -28,7 +28,6 @@ const F = {
   config: path.join(APP, 'config.json'),
   keyterms: path.join(APP, 'keyterms.json'),
   history: path.join(DATA, 'transcripts.jsonl'),
-  lock: path.join(AUDIO, '.lock.json'),
   recorder: path.join(DATA, 'recorder.txt'),
   events: path.join(DATA, 'events.log'),
   jobs: path.join(DATA, 'jobs'),
@@ -44,7 +43,7 @@ const RATE = { base: 0.22, keyterms: 0.05 }; // USD per hour of audio, ElevenLab
 const HOTKEYS = ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12', 'Space'];
 const LANGS = ['auto', 'bn', 'en'];
 const IDLE_EXIT_MS = 180_000; // a minimised window only polls about once a minute
-const VERSION = '0.3.2';
+const VERSION = '0.4';
 const ICO = path.join(APP, 'aich-flow.ico');
 const LOGO_SVG = path.join(APP, 'aich-flow.svg');
 
@@ -96,7 +95,7 @@ function history() {
   }
   return historyCache.rows;
 }
-/** Truth comes from the recorder itself, which refreshes its file twice a second. A lock file alone proves nothing. */
+/** Truth comes from the engine itself, which refreshes its file twice a second while it records. */
 function recorder() {
   const [state, id, seconds, level] = readText(F.recorder).split('\n');
   const live = Date.now() - mtime(F.recorder) < 6000;
@@ -464,7 +463,7 @@ const PAGE = String.raw`<!doctype html>
     <div class="card"><div class="label">Details</div><div class="small" id="folder"></div><pre class="doc" id="doctor"></pre><div class="label" style="margin-top:12px">Recent activity (newest first)</div><pre class="doc" id="events"></pre></div>
   </section>
   <footer style="margin-top:28px;padding-top:14px;border-top:1px solid var(--border);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px" class="small">
-    <span>AICH FLOW · version 0.3.2</span>
+    <span>AICH FLOW · version 0.4</span>
     <span>Created by <b>Towhid</b> · <a href="https://www.linkedin.com/in/towhidul-islam01" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">LinkedIn</a></span>
   </footer>
 </div>

@@ -3,35 +3,41 @@
 ```mermaid
 flowchart TD
     A([You press Alt+F9]) --> B["voice-hotkey.ahk<br/>hold or tap?"]
-    B -->|start| C["toggle.mjs start<br/>creates the lock"]
-    C --> D["Hidden recorder + ffmpeg<br/>saves audio as it arrives<br/>reports twice a second"]
-    D -->|"release, or press again"| E["toggle.mjs stop<br/>saves a .wav"]
+    B -->|"start 7"| C["engine.mjs, always running<br/>opens the microphone, or uses it if it is still open"]
+    C -->|"live 7, level 7"| L["label.ahk<br/>Listening, with moving bars"]
+    B -->|"stop 7"| E["engine.mjs<br/>saves a .wav"]
     E --> F{Any voice?}
     F -->|no| G["Marked as silent<br/>nothing sent, no cost"]
     F -->|yes| H["Compress, then send<br/>to ElevenLabs"]
-    H -->|text| I([Pasted at your cursor])
-    H -->|3 failed tries| J["Kept in history<br/>with a Retry button"]
-    D -.->|live status| K["dashboard.mjs<br/>127.0.0.1 only"]
+    H -->|"text 7"| I([Pasted at your cursor])
+    H -->|every try failed| J["Kept in history<br/>with a Retry button"]
+    C -.->|status file| K["dashboard.mjs<br/>127.0.0.1 only"]
 ```
 
 ## The states
 
-The hotkey script is always in one state: `idle`, `starting`, `recording` or `stopping`. If the recorder ends by itself (time limit, unplugged mic, crash), the script notices within seconds, saves the audio and goes back to `idle`.
+The hotkey script is either `idle` or `recording`. Only a key press, or a message about the current recording, can change that.
+
+The script and the engine talk over a named pipe. Every recording has a number, and every message carries it. The messages are listed at the top of `engine.mjs`. If the engine dies, the script starts it again, and the audio so far is recovered. If the script goes away, the engine saves the recording and ends.
 
 A press shorter than 350 ms is a tap. Anything longer is a hold.
 
-## Commands
+## The microphone
 
-| Command | What it does | Exit code |
-|---|---|---|
-| `start` | Begin recording | 0 started, 4 already recording, 1 error |
-| `stop` | End it and save the audio | 0 saved, 3 no audio, 5 nothing was recording |
-| `transcribe <id>` | Turn a saved recording into text | 0 done, 1 failed |
-| `recover` | Tidy up after a crash | 0 idle, 4 still recording |
-| `--setup <key> [auto\|bn\|en]` | First-time setup | 0 or 1 |
-| `--doctor` | Check everything is ready | 0 or 1 |
+It stays open for 2 minutes after each recording, so the next one starts at once. Windows shows it as in use. During that time only the last 0.3 seconds of sound is kept, in memory. It is saved only if a recording starts. Set `"mic_standby_seconds"` in `config.json` to change the time (0 turns it off).
 
-Run them as `node app\toggle.mjs <command>`.
+After a tap, a recording ends by itself after 10 seconds without any voice, or 20 seconds after you stop speaking. The text then goes to the clipboard and the dashboard, not into the open window.
+
+## The programs
+
+| File | What it does |
+|---|---|
+| `voice-hotkey.ahk` | The hotkey and the paste. Starts the engine. |
+| `label.ahk` | The label next to the mouse pointer |
+| `engine.mjs` | Records and transcribes |
+| `core.mjs` | Shared code: settings, history, audio files, transcription |
+| `toggle.mjs` | Commands: `transcribe <id>`, `--setup`, `--doctor`, `--list-devices`, `--set-device`, `--test-file`, `--test-key` |
+| `dashboard.mjs` | The dashboard |
 
 ## Files it makes (never commit these)
 

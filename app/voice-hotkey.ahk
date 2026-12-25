@@ -6,15 +6,15 @@ KeyHistory 0
 
 ; AICH FLOW (app edition). Lives in <install>\app\ next to toggle.mjs and dashboard.mjs.
 ; Settings, history, status and health checks are all in the dashboard; this script only does
-; the hotkey, the tooltips and the paste.
+; the hotkey, the label next to the mouse pointer and the paste. engine.mjs records and transcribes.
+#Include label.ahk
 
 AppDir       := A_ScriptDir
 RootDir      := AppDir . "\.."
-ToggleScript := AppDir . "\toggle.mjs"
+EngineScript := AppDir . "\engine.mjs"
 Dashboard    := AppDir . "\dashboard.mjs"
 ConfigFile   := AppDir . "\config.json"
 DataDir      := AppDir . "\data"
-ResultFile   := DataDir . "\last-result.txt"
 SettingsFile := DataDir . "\hotkey.txt"
 AliveFile    := DataDir . "\hotkey-alive.txt"
 
@@ -25,25 +25,18 @@ if FileExist(A_ProgramFiles . "\nodejs\node.exe")
 if FileExist(RootDir . "\runtime\node.exe")
     NodePath := RootDir . "\runtime\node.exe"
 
-global State := "idle"         ; idle, starting, recording, stopping
+global State := "idle"         ; idle or recording. Changed only by a key press or by a message about the current recording
+global Current := 0            ; number of the newest recording. Every message to and from the engine carries it
 global keyDown := false        ; our key is being held right now
 global seenPhysical := false
 global startedByThisPress := false
-global latched := false        ; started by a quick tap, so the NEXT press stops it
-global stopWanted := false
-global stopReason := "hotkey"
-global pasteAfter := true
-global recordingSince := 0
-global staleChecks := 0
-global Jobs := []              ; transcriptions running in the background
 global downTime := 0
+global latched := false        ; started by a quick tap, so the NEXT press stops it
+global Waiting := Map()        ; recordings being turned into text: number > paste it or not
 global CurrentKey := ""        ; always used together with Alt
 global TAP_THRESHOLD := 350    ; ms. A press shorter than this is a "tap", longer is a "hold"
 
 DirCreate(DataDir)
-global RecorderFile := DataDir . "\recorder.txt"
-global StoppedFile  := DataDir . "\stopped.txt"
-global JobsDir      := DataDir . "\jobs"
 
 BuildCmd(script, extra := "") {
     global NodePath
@@ -55,186 +48,213 @@ OpenDashboard(*) {
     Run(BuildCmd(Dashboard), , "Hide")
 }
 
-ReadLines(file) {
-    try return StrSplit(StrReplace(FileRead(file, "UTF-8"), "`r"), "`n")
-    return []
-}
+; ---------------------------------------------------------------------------
+; The engine stays running, so a press doesn't wait for a program to start. We talk to it over a named pipe
+; (the messages are listed at the top of engine.mjs). If it ever dies, it is started again.
+; ---------------------------------------------------------------------------
+class Engine {
+    static name := "", pipe := 0, pid := 0, startedAt := 0, unsent := "", rx := Buffer(0)
 
-Tip(text, ms := 0) {
-    ToolTip(text)
-    SetTimer(ClearTip, ms ? -ms : 0)
-}
-ClearTip() {
-    global State
-    if (State = "idle")
-        ToolTip()
+    static Start() {
+        global EngineScript
+        this.name := "aich-flow-" . ProcessExist() . "-" . A_TickCount
+        this.startedAt := A_TickCount
+        Run(BuildCmd(EngineScript, this.name), , "Hide", &pid)
+        this.pid := pid
+    }
+
+    ; Sent at once, or as soon as the engine is there.
+    static Send(line) {
+        this.unsent .= line . "`n"
+        this.Flush()
+    }
+
+    static Flush() {
+        if (!this.pipe || this.unsent = "")
+            return
+        size := StrPut(this.unsent, "UTF-8") - 1
+        data := Buffer(size + 1)
+        StrPut(this.unsent, data, "UTF-8")
+        if DllCall("WriteFile", "Ptr", this.pipe, "Ptr", data, "UInt", size, "UInt*", &done := 0, "Ptr", 0)
+            this.unsent := ""
+        else
+            this.Lost()
+    }
+
+    static Pump() {
+        if (!this.pipe && !this.Connect())
+            return
+        loop {
+            if !DllCall("PeekNamedPipe", "Ptr", this.pipe, "Ptr", 0, "UInt", 0, "Ptr", 0, "UInt*", &size := 0, "Ptr", 0)
+                return this.Lost()
+            if (!size)
+                return
+            old := this.rx.Size
+            this.rx.Size := old + size
+            if !DllCall("ReadFile", "Ptr", this.pipe, "Ptr", this.rx.Ptr + old, "UInt", size, "UInt*", &got := 0, "Ptr", 0)
+                return this.Lost()
+            this.rx.Size := old + got
+            this.TakeLines(old)
+        }
+    }
+
+    ; Works on bytes, because a Bangla letter can arrive in two pieces.
+    static TakeLines(from) {
+        begin := 0
+        lines := []
+        loop this.rx.Size - from {
+            at := from + A_Index - 1
+            if (NumGet(this.rx, at, "UChar") = 10) {
+                lines.Push(StrGet(this.rx.Ptr + begin, at - begin, "UTF-8"))
+                begin := at + 1
+            }
+        }
+        if (begin) {
+            left := Buffer(this.rx.Size - begin)
+            DllCall("RtlMoveMemory", "Ptr", left, "Ptr", this.rx.Ptr + begin, "UPtr", left.Size)
+            this.rx := left
+        }
+        for line in lines
+            OnMessageLine(line)
+    }
+
+    static Connect() {
+        h := DllCall("CreateFile", "Str", "\\.\pipe\" . this.name, "UInt", 0xC0000000, "UInt", 0, "Ptr", 0, "UInt", 3, "UInt", 0, "Ptr", 0, "Ptr")
+        if (h = -1) {
+            if (!ProcessExist(this.pid) && A_TickCount - this.startedAt > 3000)
+                this.Start()
+            return false
+        }
+        this.pipe := h
+        this.rx := Buffer(0)
+        this.Flush()
+        return true
+    }
+
+    static Lost() {
+        global State, Waiting
+        this.Close()
+        this.unsent := ""
+        if (State = "recording" || Waiting.Count) {
+            State := "idle"
+            Waiting.Clear()
+            Label.Message("The recorder stopped and is starting again. What you said so far is kept in the dashboard.", 6000)
+        }
+    }
+
+    static Close() {
+        if (this.pipe)
+            DllCall("CloseHandle", "Ptr", this.pipe)
+        this.pipe := 0
+    }
 }
 
 ; ---------------------------------------------------------------------------
 ; Recording. Two styles on the same key:
 ;   HOLD: hold the key while speaking, release to finish.
-;   TAP:  quick press starts it and it keeps recording; the NEXT press (tap or hold) finishes.
-;
-; State is the only truth: idle > starting > recording > stopping > idle.
-; It always says "start" or "stop" to the engine, never "toggle", so the two can't swap meaning.
-; The hotkey functions return at once and the slow work runs from timers: AutoHotkey drops key
-; events while the same hotkey is still busy, which used to lose releases.
+;   TAP:  quick press starts it and it keeps recording; the NEXT press finishes.
 ; ---------------------------------------------------------------------------
 RecordDown(*) {
-    global State, keyDown, seenPhysical, startedByThisPress, latched, stopWanted, downTime, CurrentKey
+    global State, keyDown, seenPhysical, startedByThisPress, latched, downTime, CurrentKey, Current
     if (keyDown)
         return ; Windows repeats a held key; only the first press counts
     keyDown := true
     seenPhysical := GetKeyState(CurrentKey, "P")
     downTime := A_TickCount
     startedByThisPress := (State = "idle")
-    if (startedByThisPress) {
-        State := "starting"
-        latched := false
-        stopWanted := false
-        Tip("🎙 Getting the microphone ready...")
-        SetTimer(DoStart, -1)
-    } else if (State = "stopping") {
-        Tip("One moment, saving the last recording...")
-    }
+    if (!startedByThisPress)
+        return StopRecording()
+    State := "recording"
+    latched := false
+    Current += 1
+    Engine.Send("start " . Current)
+    Label.Starting()
 }
 
 RecordUp(*) {
-    global State, keyDown, startedByThisPress, latched, stopWanted, downTime, TAP_THRESHOLD
+    global State, keyDown, startedByThisPress, latched, downTime, TAP_THRESHOLD, Current
     if (!keyDown)
         return
     keyDown := false
-    if (State != "starting" && State != "recording")
+    if (State != "recording" || !startedByThisPress)
         return
-    if (startedByThisPress && A_TickCount - downTime < TAP_THRESHOLD) {
+    if (A_TickCount - downTime < TAP_THRESHOLD) {
         latched := true
-        return
-    }
-    if (State = "starting")
-        stopWanted := true ; finish as soon as the start has gone through
-    else
-        RequestStop("hotkey", true)
+        Engine.Send("latched " . Current)
+    } else
+        StopRecording()
 }
 
-DoStart() {
-    global State, latched, stopWanted, ToggleScript, ResultFile, recordingSince, staleChecks
-    code := RunWait(BuildCmd(ToggleScript, "start"), , "Hide")
-    if (code != 0 && code != 4) {
-        State := "idle"
-        lines := ReadLines(ResultFile)
-        Tip("Could not start: " . (lines.Length >= 3 ? lines[3] : "open the dashboard for details"), 5000)
-        return
-    }
-    if (code = 4)
-        latched := true ; one was already running: take it over, the next press stops it
-    recordingSince := A_TickCount
-    staleChecks := 0
-    State := "recording"
-    if (stopWanted)
-        RequestStop("hotkey", true)
-}
-
-RequestStop(reason, paste) {
-    global State, stopReason, pasteAfter
-    if (State != "recording")
-        return
-    State := "stopping"
-    stopReason := reason
-    pasteAfter := paste
-    SetTimer(DoStop, -1)
-}
-
-DoStop() {
-    global State, stopReason, pasteAfter, ToggleScript, StoppedFile, Jobs
-    paste := pasteAfter
-    Tip("Saving...")
-    code := RunWait(BuildCmd(ToggleScript, "stop " . stopReason), , "Hide")
+StopRecording() {
+    global State, Current, Waiting
     State := "idle"
-    lines := ReadLines(StoppedFile)
-    if (lines.Length >= 3 && lines[1] = "no-mic") {
-        Tip("⚠ " . lines[3], 7000)
-        return
-    }
-    if (code != 0 || lines.Length < 2 || lines[1] != "ok") {
-        Tip(code = 3 ? "No sound arrived from the microphone" : "Nothing was recorded. Open the dashboard for details", 3500)
-        return
-    }
-    Run(BuildCmd(ToggleScript, "transcribe " . lines[2]), , "Hide", &pid)
-    Jobs.Push({ id: lines[2], pid: pid, paste: paste })
-    Tip("Transcribing...")
+    Waiting[Current] := true
+    Engine.Send("stop " . Current)
+    Label.Writing()
 }
 
-; Every 150 ms: missed key releases and finished transcriptions.
-Tick() {
-    global State, keyDown, seenPhysical, CurrentKey, Jobs, JobsDir
-    if (keyDown && seenPhysical && !GetKeyState(CurrentKey, "P"))
-        RecordUp()
-    i := 1
-    while (i <= Jobs.Length) {
-        job := Jobs[i]
-        if ProcessExist(job.pid) {
-            i++
-            continue
+OnMessageLine(line) {
+    global State, Current, Waiting, latched, CurrentKey
+    p := StrSplit(line, " ", , 5)
+    n := Integer(p[2])
+    mine := (n = Current && State = "recording")
+    if (p[1] = "live") {
+        if (mine)
+            Label.Listening(0, 0, -1)
+    } else if (p[1] = "level") {
+        if (mine)
+            Label.Listening(Float(p[3]), Float(p[4]), Integer(p[5]))
+    } else if (p[1] = "ended") {
+        if (mine)
+            State := "idle" ; it ended by itself
+        else if (!Waiting.Has(n))
+            return
+        if (p[4] != "ok") {
+            if Waiting.Has(n)
+                Waiting.Delete(n)
+            if (State = "idle")
+                Label.Message(p.Length >= 5 ? p[5] : "Nothing was recorded.", 7000)
+        } else if (mine) {
+            Waiting[n] := false ; nobody pressed the key, so the text isn't pasted into whatever window is open now
+            Label.Writing()
         }
-        Jobs.RemoveAt(i)
-        FinishJob(job)
+    } else if (p[1] = "text") {
+        paste := Waiting.Has(n) ? Waiting.Delete(n) : false
+        text := SubStr(line, StrLen(p[1] . p[2] . p[3]) + 4)
+        ShowText(p[3], StrReplace(text, Chr(0x1E), "`n"), paste)
     }
 }
 
-FinishJob(job) {
-    global JobsDir
-    file := JobsDir . "\" . job.id . ".txt"
-    status := "error", text := ""
-    try {
-        parts := StrSplit(FileRead(file, "UTF-8"), "`n", , 2)
-        status := parts[1]
-        text := parts.Length > 1 ? parts[2] : ""
-        FileDelete(file)
-    }
+ShowText(status, text, paste) {
+    global State, Waiting
     if (status = "ok") {
         A_Clipboard := text
-        if (job.paste)
+        if (paste)
             PasteText()
-        Tip(job.paste ? "✔ Pasted" : "✔ Text saved. It is on the clipboard and in the dashboard", job.paste ? 800 : 5000)
-    } else if (status = "silence") {
-        Tip("Heard no voice. Details are in the dashboard", 3500)
-    } else {
-        Tip("Not transcribed, but the recording is saved. Press Retry in the dashboard", 6000)
     }
+    if (State != "idle")
+        return ; the label belongs to the recording that is running now
+    if (status = "ok" && Waiting.Count)
+        Label.Writing()
+    else if (status = "ok" && paste)
+        Label.Done("Pasted")
+    else if (status = "ok")
+        Label.Message("Recording stopped by itself. Your text is on the clipboard and in the dashboard.", 6000)
+    else if (status = "silence")
+        Label.Message("I heard no voice, so nothing was written.", 4000)
+    else
+        Label.Message("Not written yet, but your recording is safe. Press Retry in the dashboard.", 6000)
 }
 
 PasteText() {
     Send("^v")
 }
 
-; Every second while recording: is it REALLY recording? The recorder refreshes its file twice a second.
-Watch() {
-    global State, RecorderFile, latched, recordingSince, staleChecks, CurrentKey
-    if (State != "recording")
-        return
-    lines := ReadLines(RecorderFile)
-    if (lines.Length < 4)
-        return
-    old := 99
-    try old := DateDiff(A_Now, FileGetTime(RecorderFile, "M"), "Seconds")
-    staleChecks := old > 6 ? staleChecks + 1 : 0
-    if (lines[1] = "ended" || (staleChecks >= 3 && A_TickCount - recordingSince > 6000)) {
-        why := lines[1] = "ended" && lines.Length >= 5 ? lines[5] : "recorder-gone"
-        Tip(why = "limit" ? "Longest recording time reached" : why = "mic-missing" ? "Your microphone isn't connected" : "The microphone stopped sending sound")
-        RequestStop(why, false)
-        return
-    }
-    if (lines[1] = "starting") {
-        Tip("🎙 Getting the microphone ready...")
-        return
-    }
-    secs := Integer(Float(lines[3]))
-    clock := Format("{}:{:02}", secs // 60, Mod(secs, 60))
-    how := latched ? "press Alt+" . CurrentKey . " to stop" : "release to stop"
-    if (secs >= 5 && Float(lines[4]) < 0.0025)
-        Tip("⚠ Recording " . clock . " but hearing no voice. Check the microphone. (" . how . ")")
-    else
-        Tip("🎙 Speak now · " . clock . " · " . how)
+Tick() {
+    global keyDown, seenPhysical, CurrentKey
+    if (keyDown && seenPhysical && !GetKeyState(CurrentKey, "P"))
+        RecordUp() ; a release Windows didn't tell us about
+    Engine.Pump()
 }
 
 ; ---------------------------------------------------------------------------
@@ -295,25 +315,13 @@ A_IconTip := "AICH FLOW"
 if FileExist(AppDir . "\aich-flow.ico")
     TraySetIcon(AppDir . "\aich-flow.ico")
 
-; Leaving (or updating) in the middle of a recording: save the audio first.
-SaveOnExit(*) {
-    global State, ToggleScript
-    if (State = "starting" || State = "recording")
-        RunWait(BuildCmd(ToggleScript, "stop exit"), , "Hide")
-}
-OnExit(SaveOnExit)
-
-; Tidy up after a crash or a power cut before the hotkey goes live. Exit code 4 = still recording: take it over.
-if (RunWait(BuildCmd(ToggleScript, "recover"), , "Hide") = 4) {
-    State := "recording"
-    latched := true
-    recordingSince := A_TickCount
-}
+; When this script ends, the pipe closes by itself and the engine saves a recording that is still running.
+Engine.Start()
+Label.Init()
 
 Heartbeat()
 SetTimer(Heartbeat, 3000)
-SetTimer(Tick, 150)
-SetTimer(Watch, 1000)
+SetTimer(Tick, 40)
 
 if !FileExist(ConfigFile) {
     OpenDashboard() ; first run: the dashboard opens on Settings to ask for the API key

@@ -9,7 +9,7 @@ Hold **Alt+F9**, talk, let go. Your words are pasted where your cursor is. It wo
 ## What it does
 
 - **Hold or tap.** Hold the key while you talk, or tap once to start and tap again to stop.
-- **Tells you when to talk.** A tooltip says "Speak now" with a timer, and warns you if the mic hears no voice.
+- **Tells you when to talk.** A small label by your mouse pointer shows bars that move with your voice, and warns you if the mic hears nothing.
 - **Dashboard.** Status, cost, searchable history, settings and health checks in one window.
 - **Never loses a recording.** Audio is saved before anything is sent. If the internet fails, press Retry later.
 - **Works on slow internet.** Audio is compressed about 9 times before upload.
@@ -18,7 +18,7 @@ Hold **Alt+F9**, talk, let go. Your words are pasted where your cursor is. It wo
 
 1. Download `AICH-FLOW-Setup-x.x.exe` from the **Releases** page and run it. The installer isn't signed, so Windows may warn you: choose **More info**, then **Run anyway**.
 2. Pick a folder and paste your own [ElevenLabs](https://elevenlabs.io) API key. It needs Speech to Text permission.
-3. Hold Alt+F9, wait for "Speak now", and talk.
+3. Hold Alt+F9, wait for "Listening", and talk.
 
 To update, run the newer installer. Your key, settings and history are kept.
 
@@ -29,6 +29,7 @@ To update, run the newer installer. Your key, settings and history are kept.
 ## Your privacy
 
 - Your API key, history and recordings stay on your PC, in the install folder.
+- The microphone stays ready for 2 minutes after each use, so the next press starts at once. That waiting sound is never saved or sent.
 - Audio goes to ElevenLabs to be turned into text, and nowhere else.
 - The dashboard runs on your own PC only (`127.0.0.1`) and never shows the full key.
 
@@ -50,8 +51,10 @@ start app\voice-hotkey.ahk
 
 | Folder | What it is |
 |---|---|
-| `app/voice-hotkey.ahk` | The hotkey, tooltips and paste (AutoHotkey v2) |
-| `app/toggle.mjs` | Recording and transcription (Node, no packages) |
+| `app/voice-hotkey.ahk` | The hotkey and paste (AutoHotkey v2) |
+| `app/engine.mjs` | Records and transcribes; keeps running so a press starts at once (Node, no packages) |
+| `app/core.mjs`, `app/toggle.mjs` | Shared code, and the commands used by setup and the dashboard |
+| `app/label.ahk` | The small label next to the mouse pointer |
 | `app/dashboard.mjs` | The dashboard (a small local server and one page) |
 | `installer/` | The Inno Setup script |
 | `docs/` | [How it works](docs/HOW-IT-WORKS.md) and [what we learned](docs/LEARNINGS.md) |

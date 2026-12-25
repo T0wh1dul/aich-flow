@@ -5,7 +5,7 @@
 ; Running a newer version over an older one keeps the key, settings, keyterms and history.
 
 #define AppName "AICH FLOW"
-#define AppVersion "0.3.2"
+#define AppVersion "0.4"
 
 [Setup]
 AppId={{8C3F2A91-5B7E-4D2C-9A61-3E0F7B4D2C18}
@@ -39,6 +39,9 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"
 Name: "startup"; Description: "Start {#AppName} automatically when I sign in to Windows"
 
 [Files]
+Source: "..\app\core.mjs";          DestDir: "{app}\app"; Flags: ignoreversion
+Source: "..\app\engine.mjs";        DestDir: "{app}\app"; Flags: ignoreversion
+Source: "..\app\label.ahk";         DestDir: "{app}\app"; Flags: ignoreversion
 Source: "..\app\toggle.mjs";        DestDir: "{app}\app"; Flags: ignoreversion
 Source: "..\app\dashboard.mjs";     DestDir: "{app}\app"; Flags: ignoreversion
 Source: "..\app\voice-hotkey.ahk";  DestDir: "{app}\app"; Flags: ignoreversion
