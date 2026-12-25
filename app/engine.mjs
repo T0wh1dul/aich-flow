@@ -24,7 +24,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { AUDIO, RECORDER, JOBS, LOCK, SAMPLE_RATE, QUIET_LEVEL, loadConfig, ffmpegPath, loudness, event, newId, validId,
-  rawOf, saveAudio, remove, transcribeRecording, writeResult } from './core.mjs';
+  rawOf, saveAudio, remove, transcribeRecording, writeResult, cleanOldAudio } from './core.mjs';
 
 const BYTES = SAMPLE_RATE * 2;         // one second of audio
 const PREROLL = BYTES * 0.3;           // kept from just before the key press, so the first syllable isn't lost
@@ -34,6 +34,8 @@ const STALE_MS = 2000;                 // a waiting microphone this quiet is reo
 const NO_VOICE_S = 10;                 // tap mode: nobody spoke at all
 const PAUSE_S = 20;                    // tap mode: they spoke, then stopped
 const COUNTDOWN_S = 5;
+const CLEAN_FIRST_MS = 120_000;        // old recordings are deleted a while after the start, then once a day,
+const CLEAN_RETRY_MS = 300_000;        // but never while recording or transcribing
 const HEARD_BYTES = BYTES * 0.4;       // this much voice in total counts as "they spoke"
 
 let link = null;
@@ -211,6 +213,12 @@ function recover() {
   }
 }
 
+function clean() {
+  const busy = recordings.size || jobs;
+  if (!busy) { try { cleanOldAudio(); } catch (e) { event('could not delete old recordings: ' + e.message); } }
+  setTimeout(clean, busy ? CLEAN_RETRY_MS : 86_400_000).unref();
+}
+
 // ---------------------------------------------------------------------------
 // The pipe
 // ---------------------------------------------------------------------------
@@ -249,6 +257,7 @@ try { for (const n of fs.readdirSync(JOBS)) if (Date.now() - fs.statSync(path.jo
 remove(LOCK); // left over from version 0.3
 recover();
 setTimeout(() => { if (!closing) recover(); }, 10_000).unref();
+setTimeout(clean, CLEAN_FIRST_MS).unref();
 try { os.setPriority(os.constants.priority.PRIORITY_ABOVE_NORMAL); } catch {}
 server.on('error', (e) => { event('engine could not start: ' + e.message); process.exitCode = 1; });
 server.listen('\\\\.\\pipe\\' + (process.argv[2] || 'aich-flow'));

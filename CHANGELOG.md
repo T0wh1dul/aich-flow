@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1 (2026-12-25)
+
+### Added
+
+- Recordings are deleted after 14 days, so they don't fill the disk. Settings has 7, 14, 30 days or forever. The text always stays, and audio that has no text yet is never deleted.
+
 ## 0.4 (2026-12-25)
 
 ### Fixed

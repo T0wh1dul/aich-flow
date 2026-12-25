@@ -238,5 +238,24 @@ async function transcribeRecording(id) {
   }
 }
 
+/**
+ * Deletes recordings older than keep_audio_days (14 unless changed in Settings, 0 keeps them all). The text always stays.
+ * A recording is only deleted when the history says it was dealt with. One that failed, or isn't in the history, is kept.
+ */
+function cleanOldAudio() {
+  const days = loadConfig()?.keep_audio_days ?? 14;
+  if (!(days > 0) || !fs.existsSync(HISTORY)) return;
+  const done = new Map();
+  for (const l of fs.readFileSync(HISTORY, 'utf8').split('\n')) { try { const r = JSON.parse(l); done.set(r.id, !r.failed); } catch {} }
+  const limit = Date.now() - days * 86_400_000;
+  let count = 0, bytes = 0;
+  for (const n of fs.readdirSync(AUDIO)) {
+    const id = n.slice(0, -4), p = path.join(AUDIO, n);
+    if (!n.endsWith('.wav') || !validId(id) || !done.get(id) || !(Date.parse(idTime(id)) < limit)) continue;
+    try { const { size } = fs.statSync(p); fs.unlinkSync(p); count++; bytes += size; } catch {}
+  }
+  if (count) event(`deleted ${count} recordings older than ${days} days, ${(bytes / 1e6).toFixed(0)} MB. Their text is kept.`);
+}
+
 export { HERE, CONFIG, DATA, AUDIO, LOCK, RECORDER, JOBS, SAMPLE_RATE, QUIET_LEVEL, loadConfig, saveConfig, loadKeyterms, event, validId, newId,
-  writeResult, ffmpegPath, listDshowDevices, wavFromPcm, loudness, transcribe, rawOf, wavOf, remove, saveAudio, transcribeRecording };
+  writeResult, ffmpegPath, listDshowDevices, wavFromPcm, loudness, transcribe, rawOf, wavOf, remove, saveAudio, transcribeRecording, cleanOldAudio };

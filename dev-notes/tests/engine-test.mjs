@@ -20,7 +20,7 @@ async function flow(name, device, config = {}, mode = 'ok') {
   const real = fs.readFileSync(path.join(dir, 'engine.mjs'), 'utf8');
   const faked = real.replace('spawn(ffmpegPath(cfg), micArgs(cfg.device)', `spawn(process.execPath, ['${path.join(dir, 'fake-mic.mjs').replaceAll('\\', '/')}', cfg.device]`);
   if (faked === real) throw new Error('the microphone line in engine.mjs changed: update this test');
-  fs.writeFileSync(path.join(dir, 'engine.mjs'), faked);
+  fs.writeFileSync(path.join(dir, 'engine.mjs'), faked.replace('CLEAN_FIRST_MS = 120_000', 'CLEAN_FIRST_MS = 1500').replace('CLEAN_RETRY_MS = 300_000', 'CLEAN_RETRY_MS = 500'));
   fs.writeFileSync(path.join(dir, 'mode.txt'), mode);
   fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ elevenlabs_api_key: 'fake-key-for-tests-000000', device: JSON.stringify(device), device_name: 'Test Mic', ffmpeg_path: ffmpeg, ...config }));
   const f = { dir, got: [], async launch() {
@@ -39,7 +39,7 @@ async function flow(name, device, config = {}, mode = 'ok') {
     f.sock.on('error', () => {});
   },
   say: (s) => f.sock.write(s + '\n'),
-  async until(re, ms = 15000) { const t = Date.now(); for (;;) { const m = f.got.find((l) => re.test(l.x)); if (m) return { ms: m.at - t, x: m.x }; if (Date.now() - t > ms) return { ms: -1, x: '(never came)' }; await sleep(10); } },
+  async until(re, ms = 15000) { const t = Date.now(); for (;;) { const m = f.got.find((l) => re.test(l.x)); if (m) return { ms: Math.max(0, m.at - t), x: m.x }; if (Date.now() - t > ms) return { ms: -1, x: '(never came)' }; await sleep(10); } },
   log: () => fs.readFileSync(path.join(dir, 'data', 'events.log'), 'utf8'),
   calls: () => { try { return fs.readFileSync(path.join(dir, 'calls.txt'), 'utf8').trim().split('\n').length; } catch { return 0; } },
   wavs: () => fs.readdirSync(path.join(dir, 'data', 'audio')).filter((n) => n.endsWith('.wav')).map((n) => (fs.statSync(path.join(dir, 'data', 'audio', n)).size - 44) / 32000),
@@ -96,6 +96,22 @@ const quick = {
     f.ok('leaving while recording saves the audio', f.wavs().length === 2);
   },
 };
+/** Six old recordings and what must happen to them after 14 days. */
+function oldAudio(f) {
+  const id = (days, ms) => { const d = new Date(Date.now() - days * 86_400_000), p = (x) => String(x).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}_${ms}`; };
+  const all = { written: id(20, '001'), failed: id(20, '002'), unknown: id(20, '003'), silent: id(20, '004'), retried: id(20, '005'), recent: id(13, '006') };
+  for (const i of Object.values(all)) fs.writeFileSync(path.join(f.dir, 'data', 'audio', i + '.wav'), Buffer.alloc(2000));
+  fs.writeFileSync(path.join(f.dir, 'data', 'transcripts.jsonl'), [{ id: all.written, text: 'a' }, { id: all.failed, failed: true }, { id: all.silent, empty: true }, { id: all.retried, failed: true }, { id: all.retried, text: 'b' }, { id: all.recent, text: 'c' }].map((x) => JSON.stringify(x)).join('\n') + '\n');
+  return () => Object.keys(all).filter((k) => fs.existsSync(path.join(f.dir, 'data', 'audio', all[k] + '.wav'))).join(' ');
+}
+Object.assign(quick, {
+  async cleanup() {
+    const f = await flow('cleanup', {}), left = oldAudio(f);
+    f.say('start 1'); await f.until(/^live 1/); await sleep(2500); f.ok('nothing is deleted while recording', left().split(' ').length === 6, left()); f.say('stop 1'); await f.until(/^text 1/); await sleep(1500);
+    f.ok('old audio with text goes, the rest stays', left() === 'failed unknown recent', left()); f.ok('the text stays', fs.readFileSync(path.join(f.dir, 'data', 'transcripts.jsonl'), 'utf8').trim().split('\n').length === 7); f.ok('and it is in the log', /deleted 3 recordings older than 14 days/.test(f.log())); await f.quit();
+  },
+  async keepall() { const f = await flow('keepall', {}, { keep_audio_days: 0 }), left = oldAudio(f); await sleep(2500); f.ok('"forever" deletes nothing', left().split(' ').length === 6); await f.quit(); },
+});
 const long = {
   async novoice() { const f = await flow('novoice', { plan: [['quiet', 600]] }); f.say('start 1'); await f.until(/^live 1/); f.say('latched 1'); const c = await f.until(/^level 1 \S+ \S+ 5/), e = await f.until(/^ended 1/, 20000);
     f.ok('no voice after a tap stops at 10 s, with a countdown', c.ms >= 0 && e.x === 'ended 1 no-voice ok' && Math.abs(c.ms + e.ms - 10000) < 700, ((c.ms + e.ms) / 1000).toFixed(1) + ' s'); const t = await f.until(/^text 1/); f.ok('silence is never sent', /^text 1 silence/.test(t.x) && f.calls() === 0); await f.quit(); },

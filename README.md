@@ -28,7 +28,7 @@ To update, run the newer installer. Your key, settings and history are kept.
 
 ## Your privacy
 
-- Your API key, history and recordings stay on your PC, in the install folder.
+- Your API key, history and recordings stay on your PC, in the install folder. Recordings are deleted after 14 days, or when you choose in Settings. The text stays.
 - The microphone stays ready for 2 minutes after each use, so the next press starts at once. That waiting sound is never saved or sent.
 - Audio goes to ElevenLabs to be turned into text, and nowhere else.
 - The dashboard runs on your own PC only (`127.0.0.1`) and never shows the full key.

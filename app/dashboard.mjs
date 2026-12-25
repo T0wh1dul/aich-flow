@@ -41,9 +41,10 @@ const PORT = 47822;
 const ORIGIN = `http://127.0.0.1:${PORT}`;
 const RATE = { base: 0.22, keyterms: 0.05 }; // USD per hour of audio, ElevenLabs Scribe v2, checked 2026-09-29
 const HOTKEYS = ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12', 'Space'];
+const KEEP_DAYS = [7, 14, 30, 0]; // 0 = forever
 const LANGS = ['auto', 'bn', 'en'];
 const IDLE_EXIT_MS = 180_000; // a minimised window only polls about once a minute
-const VERSION = '0.4';
+const VERSION = '0.4.1';
 const ICO = path.join(APP, 'aich-flow.ico');
 const LOGO_SVG = path.join(APP, 'aich-flow.svg');
 
@@ -172,7 +173,7 @@ function settings() {
     apiKeySet: !!key, apiKeyHint: key ? '••••' + key.slice(-4) : '',
     language: cfg.language || 'auto', device: cfg.device || '', deviceName: cfg.device_name || '',
     hotkey: readText(F.hotkey).trim() || 'F9', hotkeys: HOTKEYS, languages: LANGS,
-    keyterms: keyterms(), maxMinutes: Math.round((cfg.max_recording_seconds || 1800) / 60),
+    keyterms: keyterms(), maxMinutes: Math.round((cfg.max_recording_seconds || 1800) / 60), keepDays: cfg.keep_audio_days ?? 14,
     startAtLogin: fs.existsSync(STARTUP_LNK),
   };
 }
@@ -187,6 +188,7 @@ function saveSettings(b) {
   }
   if (b.language && LANGS.includes(b.language)) cfg.language = b.language;
   if (typeof b.device === 'string' && b.device.startsWith('audio=')) { cfg.device = b.device; cfg.device_name = String(b.deviceName || b.device.slice(6)); }
+  if (KEEP_DAYS.includes(b.keepDays)) cfg.keep_audio_days = b.keepDays;
   const mins = Number(b.maxMinutes);
   if (mins >= 1 && mins <= 120) cfg.max_recording_seconds = Math.round(mins * 60);
   writeJson(F.config, cfg);
@@ -440,6 +442,10 @@ const PAGE = String.raw`<!doctype html>
         <div><div class="inline"><input type="number" id="maxMinutes" min="1" max="120" style="width:100px"><span>minutes</span></div>
           <div class="help">A safety limit, so a forgotten recording can never run forever.</div></div>
 
+        <label class="f" for="keepDays">Keep recordings for</label>
+        <div><select id="keepDays"><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option><option value="0">Forever</option></select>
+          <div class="help">Older audio is deleted once a day. Your text always stays, and audio that has no text yet is never deleted.</div></div>
+
         <label class="f" for="keyterms">Keyterms</label>
         <div><textarea id="keyterms" placeholder="One word or name per line, for example company names, people, places"></textarea>
           <div class="help">Helps spelling of names and brands. Leave empty to save money: any keyterms add $0.05 per hour.</div></div>
@@ -463,7 +469,7 @@ const PAGE = String.raw`<!doctype html>
     <div class="card"><div class="label">Details</div><div class="small" id="folder"></div><pre class="doc" id="doctor"></pre><div class="label" style="margin-top:12px">Recent activity (newest first)</div><pre class="doc" id="events"></pre></div>
   </section>
   <footer style="margin-top:28px;padding-top:14px;border-top:1px solid var(--border);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px" class="small">
-    <span>AICH FLOW · version 0.4</span>
+    <span>AICH FLOW · version 0.4.1</span>
     <span>Created by <b>Towhid</b> · <a href="https://www.linkedin.com/in/towhidul-islam01" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">LinkedIn</a></span>
   </footer>
 </div>
@@ -586,7 +592,7 @@ const PAGE = String.raw`<!doctype html>
     $('keyHelp').textContent = s.apiKeySet ? 'A key is saved. It never leaves this computer except to talk to ElevenLabs.' : 'Get it at elevenlabs.io, in your account under API keys. Give it Speech to Text permission.';
     $('language').value = s.language;
     const hk = $('hotkeySel'); hk.replaceChildren(); for (const k of s.hotkeys) hk.append(new Option(k, k)); hk.value = s.hotkey;
-    $('maxMinutes').value = s.maxMinutes; $('keyterms').value = s.keyterms.join('\n'); $('startup').checked = s.startAtLogin;
+    $('maxMinutes').value = s.maxMinutes; $('keepDays').value = s.keepDays; $('keyterms').value = s.keyterms.join('\n'); $('startup').checked = s.startAtLogin;
     $('saveMsg').textContent = '';
     loadMics(false, s.device, s.deviceName);
   }
@@ -595,7 +601,7 @@ const PAGE = String.raw`<!doctype html>
     const btn = $('save'); btn.disabled = true; $('saveMsg').textContent = 'Saving...';
     const sel = $('device'); const opt = sel.options[sel.selectedIndex];
     const r = await post('/api/settings', { apiKey: $('apiKey').value, language: $('language').value, device: sel.value, deviceName: opt ? opt.text.replace(/ \(not connected\)$/, '') : '',
-      hotkey: $('hotkeySel').value, maxMinutes: $('maxMinutes').value, keyterms: $('keyterms').value.split('\n') });
+      hotkey: $('hotkeySel').value, maxMinutes: $('maxMinutes').value, keepDays: Number($('keepDays').value), keyterms: $('keyterms').value.split('\n') });
     let st = { ok: true };
     const cur = (await (await fetch('/api/settings')).json()).startAtLogin;
     if (r.ok && cur !== $('startup').checked) st = await post('/api/startup', { enabled: $('startup').checked });

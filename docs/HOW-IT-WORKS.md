@@ -28,6 +28,10 @@ It stays open for 2 minutes after each recording, so the next one starts at once
 
 After a tap, a recording ends by itself after 10 seconds without any voice, or 20 seconds after you stop speaking. The text then goes to the clipboard and the dashboard, not into the open window.
 
+## Cleaning up
+
+Two minutes after it starts, and then once a day, the engine deletes recordings older than `keep_audio_days` (14 by default, 0 keeps them all). It waits if something is being recorded or transcribed. It only deletes audio that the history lists as done, so a failed or unknown recording is always kept.
+
 ## The programs
 
 | File | What it does |
@@ -52,6 +56,6 @@ After a tap, a recording ends by itself after 10 seconds without any voice, or 2
 ## Known limits
 
 - Windows only
-- Recordings are kept until you delete them, at about 115 MB per hour
+- Recordings take about 115 MB per hour of speech until they are deleted
 - No automatic updates
 - The installer isn't signed
