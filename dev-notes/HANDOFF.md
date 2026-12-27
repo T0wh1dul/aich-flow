@@ -1,14 +1,14 @@
 # AICH FLOW: handoff notes
 
-Last updated: 25 December 2026. This is the one file to keep current. No private information goes here.
+Last updated: 27 December 2026. This is the one file to keep current. No private information goes here.
 
 ## Where things stand
 
 - **Version 0.4.1** is the latest. The code here is the same as the installed copy.
 - The installed app started clean on 25 December 2026: empty history, empty log, no recordings. Settings and the API key were kept.
-- Everything up to 0.4.1 is on GitHub. The repository is **Private**.
+- Everything up to 0.4.1 is on GitHub. The repository is **public** since 27 December 2026.
 - No GitHub Release yet, so the installer isn't on GitHub.
-- No license has been chosen.
+- License: MIT (`LICENSE`), chosen 27 December 2026.
 
 | What | Where |
 |---|---|
@@ -27,20 +27,8 @@ Last updated: 25 December 2026. This is the one file to keep current. No private
 2. **Check the 14-day clean-up from 0.4.1.** The first real deletion is due around 8 January 2027. Look for "deleted ... recordings" in events.log.
 3. **Watch the upload fix from 0.3.2.** Dropped uploads took 21 to 52 seconds to show up. Small files now get a quick first try. After a few days, look for "no answer in" in events.log: many of those followed by a normal success means the limit is too short, and a try that did reach ElevenLabs may be billed twice.
 4. **Watch 0.4 for a few days.** In events.log, look at "microphone ready in", "opening it again" and "audio none". Ask the owner if 2 minutes, 10 seconds and 20 seconds feel right.
-5. **Pick a license, make a Release, and decide if the repository goes public.** See the private notes first.
+5. **Make a Release with the installer,** only after the security check in item 6.
 6. **Security check and bug check on 0.4, around 4 January 2027.** The owner asked for both after 10 days of normal use. Read events.log first, and look for slow "microphone ready in" times: one cold start took 5.9 seconds on 25 December.
-
-## What the old data taught us (30 Sept to 25 Dec 2026)
-
-Kept here because the data itself is being cleared.
-
-- 1,141 recordings on 27 days, 12.1 hours of speech. About 1.4 GB, almost all of it uncompressed audio.
-- Half were shorter than 23 seconds, 90% shorter than 85 seconds. 63 were over 2 minutes.
-- Nearly all were Bangla mixed with English. With language on "auto", 9 of 1,109 were labelled as something else, such as Hindi or Tamil.
-- 32 were silent. 11 never became text, mostly from the old double-start and lost-upload bugs.
-- Quiet speech measured 0.0038 and up, and the empty room below 0.0025.
-- Uploads: 2 to 5 seconds is normal for a short one. A dropped one took 21 to 52 seconds to show up.
-- 25 Dec, the worst day: 19 of 45 presses recorded nothing. 11 were the old-status bug, 3 were too short, and 5 were a slow or silent microphone.
 
 ## Ideas not built yet
 
@@ -132,12 +120,3 @@ The installed app's hotkey script stopped at 11:14:30 on 24 Dec while the first 
 Two starts at once, start while recording, stop when idle, internet down, wrong API key, recorder killed mid-recording, time limit reached, hold with key repeat, tap then tap, tap then hold, a very short hold, Alt released first, a leftover lock file, a bad recording id, and updating over 0.2 with the key and history kept.
 
 `tests/hotkey-test.ahk` covers the hotkey part. Timing tests fail when the PC is busy, so don't build the installer at the same time.
-
-## How the owner likes to work
-
-- Writes in Bangla, English, or both. Replies should always be in **simple, short English**.
-- Writes by voice with this app, so names can come out wrong. "Age Flow" and "edge floor" mean AICH FLOW.
-- Wants to see a plan or a few options for big changes, then picks one.
-- Wants one place for each thing, not many files.
-- No long dashes in anything written for him.
-- Wants to be asked before a commit or push.

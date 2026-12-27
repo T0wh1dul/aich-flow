@@ -100,4 +100,8 @@ See [CHANGELOG.md](CHANGELOG.md) for every version.
 
 Uses [ffmpeg](https://ffmpeg.org), [AutoHotkey](https://www.autohotkey.com), [Node.js](https://nodejs.org) and [ElevenLabs Scribe](https://elevenlabs.io). See [THIRD-PARTY.md](THIRD-PARTY.md).
 
+## License
+
+[MIT](LICENSE). You may use, change and share this code. Keep the copyright line. The programs it works with keep their own licenses.
+
 Created by [Towhid](https://www.linkedin.com/in/towhidul-islam01).
